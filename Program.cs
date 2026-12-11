@@ -1,6 +1,3 @@
-﻿const string defaultInput = @"D:\dl\makepdf\src";
-const string defaultOutput = @"D:\dl\makepdf\output\book.pdf";
-
 if (args.Length == 1 && args[0] is "-h" or "--help")
 {
     ShowUsage(Console.Out);
@@ -9,12 +6,14 @@ if (args.Length == 1 && args[0] is "-h" or "--help")
 
 try
 {
+    string workingDirectory = Directory.GetCurrentDirectory();
+
     if (args.Length > 0 && args[0] == "-r")
     {
         string[] folders = args.Skip(1).Where(arg => arg != "--overwrite").ToArray();
         if (args.Length <= 3 && folders.Length <= 1 &&
             (folders.Length == 0 || !folders[0].StartsWith('-')))
-            return ConvertArchives(folders.FirstOrDefault() ?? defaultInput, args.Contains("--overwrite"));
+            return ConvertArchives(folders.FirstOrDefault() ?? workingDirectory, args.Contains("--overwrite"));
 
         ShowUsage(Console.Error);
         return 1;
@@ -26,14 +25,11 @@ try
         return 1;
     }
 
-    string defaultZip = defaultInput + ".zip";
-    string input = args.Length == 0 ? defaultInput : args[0];
-    if (args.Length == 0 && !Directory.Exists(input) && File.Exists(defaultZip))
-        input = defaultZip;
+    string input = args.Length == 0 ? workingDirectory : args[0];
 
     string output = args.Length switch
     {
-        0 => defaultOutput,
+        0 => Path.Combine(workingDirectory, "book.pdf"),
         1 => Path.ChangeExtension(Path.TrimEndingDirectorySeparator(Path.GetFullPath(input)), ".pdf"),
         _ => args[1]
     };
@@ -50,6 +46,7 @@ static void ShowUsage(TextWriter writer)
 {
     writer.WriteLine("單檔轉換  dotnet run -- <圖片資料夾、ZIP 或 CBZ> [輸出.pdf 或 輸出.epub]");
     writer.WriteLine("批次轉換  dotnet run -- -r [資料夾] [--overwrite]");
+    writer.WriteLine("無參數會將目前資料夾的圖片轉成 book.pdf。-r 省略資料夾時也從目前資料夾開始。");
     writer.WriteLine("預設輸出 PDF。批次會掃描子資料夾，並在壓縮檔旁輸出同名 PDF。");
     writer.WriteLine("批次預設略過已有的 PDF，加上 --overwrite 可重新產生。");
 }

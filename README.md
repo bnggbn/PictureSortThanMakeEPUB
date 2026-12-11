@@ -17,4 +17,4 @@
 .\PictureSortThanMakeEPUB.exe "D:\漫畫\第1集.zip" "D:\漫畫\第1集.epub"
 ```
 
-批次模式會略過已有的 PDF，加上 `--overwrite` 可重新產生。
+無參數時會把目前資料夾的圖片轉成 `book.pdf`。只傳 `-r` 時會從目前資料夾掃描。批次模式會略過已有的 PDF，加上 `--overwrite` 可重新產生。
