@@ -49,7 +49,7 @@ class EpubMaker
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidDataException($"圖片轉換失敗 ({image.Name}): {ex.Message}", ex);
+                    throw new InvalidDataException($"圖片轉換失敗（第 {i + 1}/{images.Length} 張，{image.Name}）: {ex.Message}", ex);
                 }
                 
                 // 生成 HTML 頁面

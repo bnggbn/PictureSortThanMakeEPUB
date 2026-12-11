@@ -9,8 +9,9 @@ class Program_makePDF
         using var pdfDocument = new PdfDocument();
         pdfDocument.Info.Title = "圖片電子書";
 
-        foreach (ImageEntry entry in images)
+        for (int i = 0; i < images.Length; i++)
         {
+            ImageEntry entry = images[i];
             try
             {
                 var payload = ImagePayload.Read(entry);
@@ -48,7 +49,7 @@ class Program_makePDF
             }
             catch (Exception ex)
             {
-                throw new InvalidDataException($"圖片轉換失敗 ({entry.Name}): {ex.Message}", ex);
+                throw new InvalidDataException($"圖片轉換失敗（第 {i + 1}/{images.Length} 張，{entry.Name}）: {ex.Message}", ex);
             }
         }
 
