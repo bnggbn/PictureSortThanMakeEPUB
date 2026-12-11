@@ -1,0 +1,61 @@
+name: Build and release
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build PictureSortThanMakeEPUB.csproj --configuration Release
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish Windows x64 executable
+        run: >
+          dotnet publish PictureSortThanMakeEPUB.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          --output publish
+
+      - name: Verify and package executable
+        run: |
+          ./publish/PictureSortThanMakeEPUB.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path publish/PictureSortThanMakeEPUB.exe, LICENSE.txt -DestinationPath PictureSortThanMakeEPUB-win-x64.zip
+
+      - name: Attach package to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $asset = 'PictureSortThanMakeEPUB-win-x64.zip'
+          $null = gh release view -- $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload --clobber -- $tag $asset
+          } else {
+            gh release create --verify-tag --generate-notes -- $tag $asset
+          }
+          exit $LASTEXITCODE

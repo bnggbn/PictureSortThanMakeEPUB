@@ -7,28 +7,8 @@ using System.Text.RegularExpressions;
 
 class EpubMaker
 {
-    static void Main()
+    public static void Make(ImageEntry[] images, string outputEpub)
     {
-        string inputFolder = @"D:\dl\makeepub\src";
-        string outputEpub = @"D:\dl\makeepub\output\book.epub";
-        
-        // 讀取並排序圖片
-        string[] supportedExts = { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp" };
-        var imageFiles = Directory.GetFiles(inputFolder)
-            .Where(f => supportedExts.Contains(Path.GetExtension(f).ToLower()))
-            .OrderBy(f => {
-                var match = Regex.Match(Path.GetFileNameWithoutExtension(f), @"\d+");
-                return match.Success ? int.Parse(match.Value) : 999999;
-            })
-            .ToArray();
-        
-        if (imageFiles.Length == 0)
-        {
-            Console.WriteLine("沒有圖片");
-            return;
-        }
-        
-        // 創建臨時目錄結構
         string tempDir = Path.Combine(Path.GetTempPath(), "epub_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         Directory.CreateDirectory(Path.Combine(tempDir, "META-INF"));
@@ -54,15 +34,17 @@ class EpubMaker
             var spineItems = new StringBuilder();
             var navItems = new StringBuilder();
             
-            for (int i = 0; i < imageFiles.Length; i++)
+            for (int i = 0; i < images.Length; i++)
             {
-                string imgFile = imageFiles[i];
-                string ext = Path.GetExtension(imgFile).ToLower();
+                ImageEntry image = images[i];
+                string ext = Path.GetExtension(image.Name).ToLowerInvariant();
                 string newImgName = $"img_{i:D4}{ext}";
                 string htmlName = $"page_{i:D4}.xhtml";
                 
                 // 複製圖片
-                File.Copy(imgFile, Path.Combine(tempDir, "OEBPS", "images", newImgName));
+                using (Stream input = image.Open())
+                using (Stream destination = File.Create(Path.Combine(tempDir, "OEBPS", "images", newImgName)))
+                    input.CopyTo(destination);
                 
                 // 生成 HTML 頁面
                 string pageHtml = $@"<?xml version=""1.0"" encoding=""UTF-8""?>
@@ -145,8 +127,6 @@ class EpubMaker
                 AddDirectoryToZip(zip, Path.Combine(tempDir, "OEBPS"), "OEBPS");
             }
             
-            Console.WriteLine($"✅ EPUB 生成成功: {outputEpub}");
-            Console.WriteLine($"📚 總頁數: {imageFiles.Length}");
         }
         finally
         {
