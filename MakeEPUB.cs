@@ -37,14 +37,20 @@ class EpubMaker
             for (int i = 0; i < images.Length; i++)
             {
                 ImageEntry image = images[i];
-                string ext = Path.GetExtension(image.Name).ToLowerInvariant();
-                string newImgName = $"img_{i:D4}{ext}";
+                string newImgName;
+                string mediaType;
                 string htmlName = $"page_{i:D4}.xhtml";
-                
-                // 複製圖片
-                using (Stream input = image.Open())
-                using (Stream destination = File.Create(Path.Combine(tempDir, "OEBPS", "images", newImgName)))
-                    input.CopyTo(destination);
+                try
+                {
+                    var payload = ImagePayload.Read(image).ForEpub();
+                    newImgName = $"img_{i:D4}{payload.Extension}";
+                    mediaType = payload.MediaType;
+                    File.WriteAllBytes(Path.Combine(tempDir, "OEBPS", "images", newImgName), payload.Bytes);
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidDataException($"圖片轉換失敗（第 {i + 1}/{images.Length} 張，{image.Name}）: {ex.Message}", ex);
+                }
                 
                 // 生成 HTML 頁面
                 string pageHtml = $@"<?xml version=""1.0"" encoding=""UTF-8""?>
@@ -64,8 +70,6 @@ class EpubMaker
                 File.WriteAllText(Path.Combine(tempDir, "OEBPS", htmlName), pageHtml);
                 
                 // manifest 條目
-                string mediaType = ext == ".png" ? "image/png" : 
-                                 ext == ".gif" ? "image/gif" : "image/jpeg";
                 manifestItems.AppendLine($"    <item id=\"img{i}\" href=\"images/{newImgName}\" media-type=\"{mediaType}\"/>");
                 manifestItems.AppendLine($"    <item id=\"page{i}\" href=\"{htmlName}\" media-type=\"application/xhtml+xml\"/>");
                 
