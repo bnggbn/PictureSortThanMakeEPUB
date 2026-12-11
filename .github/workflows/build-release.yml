@@ -20,6 +20,14 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: dotnet build PictureSortThanMakeEPUB.csproj --configuration Release
+      - name: Publish Windows x64 smoke-test executable
+        run: >-
+          dotnet publish PictureSortThanMakeEPUB.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          --output publish
+      - name: Verify mixed image formats
+        run: ./tests/smoke.ps1 -Executable ./publish/PictureSortThanMakeEPUB.exe
 
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
@@ -44,6 +52,7 @@ jobs:
         run: |
           ./publish/PictureSortThanMakeEPUB.exe --help
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/smoke.ps1 -Executable ./publish/PictureSortThanMakeEPUB.exe
           Compress-Archive -Path publish/PictureSortThanMakeEPUB.exe, LICENSE.txt -DestinationPath PictureSortThanMakeEPUB-win-x64.zip
 
       - name: Attach package to GitHub Release

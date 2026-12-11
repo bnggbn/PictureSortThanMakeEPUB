@@ -1,54 +1,57 @@
-using System;
-using System.IO;
-using System.Linq;
 using PdfSharp.Pdf;
 using PdfSharp.Drawing;
-using System.Text.RegularExpressions;
-//using iText.Kernel.Pdf;
+using SkiaSharp;
 
 class Program_makePDF
 {
     public void work(ImageEntry[] images, string outputPdf)
     {
-        // 創建 PDF 文件
-        using PdfDocument pdfDocument = new PdfDocument();
+        using var pdfDocument = new PdfDocument();
         pdfDocument.Info.Title = "圖片電子書";
 
-        // 為每一張圖片創建一頁
         foreach (ImageEntry entry in images)
         {
-            // 創建新的一頁
-            PdfPage pdfPage = pdfDocument.AddPage();
-            using XGraphics gfx = XGraphics.FromPdfPage(pdfPage);
-
-            // 載入圖片
-            using Stream input = entry.Open();
-            using var buffer = new MemoryStream();
-            Stream imageStream = input;
-            if (!input.CanSeek)
+            try
             {
-                input.CopyTo(buffer);
-                buffer.Position = 0;
-                imageStream = buffer;
+                var payload = ImagePayload.Read(entry);
+                bool nativeFormat = payload.Format is SKEncodedImageFormat.Jpeg
+                    or SKEncodedImageFormat.Png or SKEncodedImageFormat.Bmp;
+                byte[] bytes = nativeFormat ? payload.Bytes : payload.ToPng();
+
+                // PDFsharp 6.1 needs an accessible MemoryStream buffer.
+                using var stream = new MemoryStream(bytes, 0, bytes.Length, false, true);
+                using var fallback = new MemoryStream();
+                XImage decoded;
+                try
+                {
+                    decoded = XImage.FromStream(stream);
+                }
+                catch (Exception ex) when (nativeFormat &&
+                    ex is ArgumentException or InvalidOperationException or NotSupportedException)
+                {
+                    // Some JPEG/PNG/BMP variants are not supported by PDFsharp.
+                    byte[] png = payload.ToPng();
+                    fallback.Write(png);
+                    fallback.Position = 0;
+                    decoded = XImage.FromStream(fallback);
+                }
+
+                using XImage image = decoded;
+                PdfPage page = pdfDocument.AddPage();
+                using XGraphics gfx = XGraphics.FromPdfPage(page);
+                double width = page.Width;
+                double height = page.Height;
+                double scale = Math.Min(width / image.PixelWidth, height / image.PixelHeight);
+                double x = (width - image.PixelWidth * scale) / 2;
+                double y = (height - image.PixelHeight * scale) / 2;
+                gfx.DrawImage(image, x, y, image.PixelWidth * scale, image.PixelHeight * scale);
             }
-            using XImage image = XImage.FromStream(imageStream);
-
-            // 計算圖片的縮放比例，將圖片完全填滿頁面
-            double width = pdfPage.Width;
-            double height = pdfPage.Height;
-            double scaleX = width / image.PixelWidth;
-            double scaleY = height / image.PixelHeight;
-            double scale = Math.Min(scaleX, scaleY);
-
-            // 計算圖片的起始位置，使其居中
-            double x = (width - image.PixelWidth * scale) / 2;
-            double y = (height - image.PixelHeight * scale) / 2;
-
-            // 在頁面上畫出圖片
-            gfx.DrawImage(image, x, y, image.PixelWidth * scale, image.PixelHeight * scale);
+            catch (Exception ex)
+            {
+                throw new InvalidDataException($"圖片轉換失敗 ({entry.Name}): {ex.Message}", ex);
+            }
         }
 
-        // 保存為 PDF 文件
         pdfDocument.Save(outputPdf);
     }
 }

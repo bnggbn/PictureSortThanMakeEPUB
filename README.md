@@ -18,3 +18,9 @@
 ```
 
 無參數時會把目前資料夾的圖片轉成 `book.pdf`。只傳 `-r` 時會從目前資料夾掃描。批次模式會略過已有的 PDF，加上 `--overwrite` 可重新產生。
+
+## 圖片格式
+
+支援 JPG、JPEG、PNG、GIF、BMP、WebP。辨識實際圖片格式；PDF 優先使用原始 JPEG、PNG、BMP，必要時轉為 PNG，動畫使用第一幀。EPUB 保留原始 JPEG、PNG、GIF，BMP 和 WebP 轉為 PNG 以改善閱讀器相容性。若轉換失敗會顯示圖片名稱。
+
+開發使用 .NET 8；Windows x64 單檔發行版包含 SkiaSharp 原生解碼器，執行時不需要另外安裝 .NET。Linux 若需自行建置，請另行提供相容的 SkiaSharp Linux native assets。
