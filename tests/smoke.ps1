@@ -63,7 +63,31 @@ try {
     if ($LASTEXITCODE -eq 0 -or $messages -notmatch '99\.webp' -or (Test-Path $errorPdf)) {
         throw 'Invalid image did not fail with a useful filename'
     }
-    Write-Host 'Mixed image conversion smoke tests passed.'
+    Remove-Item -LiteralPath (Join-Path $inputDir.FullName '99.webp')
+
+    # Synthetic MZ/PE header only: no executable code or runnable binary.
+    $fake = [byte[]]::new(128)
+    $fake[0] = 0x4D; $fake[1] = 0x5A
+    $fake[0x3C] = 0x40
+    $fake[0x40] = 0x50; $fake[0x41] = 0x45
+    [IO.File]::WriteAllBytes((Join-Path $inputDir.FullName '99.jpg'), $fake)
+    $badZip = Join-Path $root 'disguised.zip'
+    Compress-Archive -Path (Join-Path $inputDir.FullName '*') -DestinationPath $badZip
+    foreach ($source in @($inputDir.FullName, $badZip)) {
+        foreach ($extension in @('pdf', 'epub')) {
+            $output = Join-Path $root ("disguised." + $extension)
+            $messages = & $Executable $source $output 2>&1 | Out-String
+            if ($LASTEXITCODE -eq 0 -or $messages -notmatch '99\.jpg' -or
+                $messages -notmatch 'MZ' -or (Test-Path $output)) {
+                throw "Disguised executable not rejected: $source ($extension)"
+            }
+        }
+    }
+    Write-Host 'Mixed image conversion and disguised executable rejection tests passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
+
+# Expected rejection tests deliberately return a nonzero native exit code.
+# Do not leak that code into the enclosing GitHub Actions or release step.
+$global:LASTEXITCODE = 0

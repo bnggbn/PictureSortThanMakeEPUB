@@ -39,8 +39,8 @@ class Program_makePDF
                 using XImage image = decoded;
                 PdfPage page = pdfDocument.AddPage();
                 using XGraphics gfx = XGraphics.FromPdfPage(page);
-                double width = page.Width;
-                double height = page.Height;
+                double width = page.Width.Point;
+                double height = page.Height.Point;
                 double scale = Math.Min(width / image.PixelWidth, height / image.PixelHeight);
                 double x = (width - image.PixelWidth * scale) / 2;
                 double y = (height - image.PixelHeight * scale) / 2;

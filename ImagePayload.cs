@@ -5,7 +5,14 @@ sealed record ImagePayload(byte[] Bytes, SKEncodedImageFormat Format)
     public static ImagePayload Read(ImageEntry entry)
     {
         using var input = entry.Open();
+        // Inspect the header before passing any data to the native image decoder.
+        Span<byte> header = stackalloc byte[2];
+        int headerLength = input.ReadAtLeast(header, 2, throwOnEndOfStream: false);
+        if (headerLength == 2 && header[0] == 0x4D && header[1] == 0x5A)
+            throw new InvalidDataException("偵測到 MZ 檔頭（疑似 Windows EXE/DLL 偽裝成圖片），拒絕讀取");
+
         using var buffer = new MemoryStream();
+        buffer.Write(header[..headerLength]);
         input.CopyTo(buffer);
         byte[] bytes = buffer.ToArray();
         using var data = SKData.CreateCopy(bytes);

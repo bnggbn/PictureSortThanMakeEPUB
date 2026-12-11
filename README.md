@@ -24,3 +24,5 @@
 支援 JPG、JPEG、PNG、GIF、BMP、WebP。辨識實際圖片格式；PDF 優先使用原始 JPEG、PNG、BMP，必要時轉為 PNG，動畫使用第一幀。EPUB 保留原始 JPEG、PNG、GIF，BMP 和 WebP 轉為 PNG 以改善閱讀器相容性。若轉換失敗會顯示圖片名稱。
 
 開發使用 .NET 8；Windows x64 單檔發行版包含 SkiaSharp 原生解碼器，執行時不需要另外安裝 .NET。Linux 若需自行建置，請另行提供相容的 SkiaSharp Linux native assets。
+
+讀取圖片時若偵測到 MZ 檔頭（疑似 Windows EXE/DLL 偽裝成圖片），會在圖片解碼前拒絕處理，並顯示來源檔名。批次模式會繼續處理其他壓縮檔。此檢查不等同於完整防毒掃描。
